@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#101216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>ふたまど</title>
+<meta name="description" content="YouTubeとTwitchの配信を2つ同時に開いて、スワイプで切り替えるビューア">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <div id="chats">
+      <section class="panel" data-i="0" aria-label="1画面のコメント"></section>
+      <section class="panel" data-i="1" aria-label="2画面のコメント"></section>
+    </div>
+    <div class="slot" data-i="0"></div>
+    <div class="slot" data-i="1"></div>
+  </main>
+
+  <nav id="controls" aria-label="操作">
+    <div class="tabs">
+      <button type="button" class="tab" data-i="0"><b>1</b><span></span></button>
+      <button type="button" class="tab" data-i="1"><b>2</b><span></span></button>
+    </div>
+    <button type="button" class="ic" id="btnView" aria-label="横画面の表示を切り替え">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14"/></svg>
+    </button>
+    <button type="button" class="ic" id="btnSound" aria-label="音声のオン・オフ">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <button type="button" class="ic" id="btnSettings" aria-label="設定">
+      <svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>
+    </button>
+    <button type="button" class="ic" id="btnBar" aria-label="チャンネル一覧の表示を切り替え" aria-controls="bar">
+      <svg viewBox="0 0 24 24"><path d="M12 6.5 19.5 18h-15z"/></svg>
+    </button>
+  </nav>
+
+  <div id="bar" aria-label="チャンネル"></div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlgChannels" class="sheet" aria-labelledby="hCh">
+  <header><h2 id="hCh">チャンネル</h2><button type="button" class="ic" data-close aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <div class="body">
+    <form id="addForm">
+      <label for="addInput">URLか名前で追加</label>
+      <div class="row"><input id="addInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="twitch.tv/… や youtube.com/@…"><button class="btn primary">追加</button></div>
+      <p class="hint">配信のURL（watch?v=…）を入れると、今の画面でそのまま開きます。</p>
+    </form>
+    <div class="row wrap">
+      <button type="button" class="btn" id="impTw">Twitchのフォローから選ぶ</button>
+      <button type="button" class="btn" id="impYt">YouTubeの登録から選ぶ</button>
+    </div>
+    <div id="importBox" hidden></div>
+    <h3>登録中 <span id="chCount"></span></h3>
+    <ul id="chList" class="list"></ul>
+  </div>
+</dialog>
+
+<dialog id="dlgSettings" class="sheet" aria-labelledby="hSet">
+  <header><h2 id="hSet">設定</h2><button type="button" class="ic" data-close aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <div class="body">
+    <h3>ログイン</h3>
+    <div class="acct"><i class="dot tw"></i><div><b>Twitch</b><small id="twState"></small></div><button type="button" class="btn" id="twLogin"></button></div>
+    <div class="acct" id="ytAcct"><i class="dot yt"></i><div><b>YouTube</b><small id="ytState"></small></div><button type="button" class="btn" id="ytLogin"></button></div>
+    <button type="button" class="btn wide" id="openChannels">チャンネルを追加・整理</button>
+
+    <h3 id="keyHead">YouTubeのAPIキー</h3>
+    <p class="hint" id="keyState"></p>
+    <form id="keyForm" class="row">
+      <input id="cfgKey" aria-labelledby="keyHead" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="キーを貼り付け">
+      <button class="btn primary" id="saveKey">保存</button>
+    </form>
+    <details id="keyGuide">
+      <summary>APIキーの取り方（無料）</summary>
+      <p class="hint">YouTubeの情報を受け取るための、あなた専用のキーです。1日に使える量も自分だけの枠になります。</p>
+      <ol class="steps">
+        <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloudでプロジェクトを作る</a><small>Googleアカウントでログインし、名前は何でもかまいません</small></li>
+        <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3 を開いて「有効にする」を押す</a><small>画面上部で、いま作ったプロジェクトが選ばれているか確認してください</small></li>
+        <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">認証情報の画面でAPIキーを作る</a><small>「認証情報を作成」から「APIキー」を選びます</small></li>
+        <li><span>キーに制限をかける</span><small>APIの制限は「YouTube Data API v3」だけ、ウェブサイトの制限は下の値にします</small>
+          <div class="row"><input id="keySite" readonly aria-label="ウェブサイトの制限に入れる値"><button type="button" class="btn" id="copySite">コピー</button></div></li>
+        <li><span>できたキーを上の欄に貼り付けて保存する</span></li>
+      </ol>
+      <p class="hint">キーはこの端末の中だけに保存され、YouTube以外には送られません。他の人には教えないでください。</p>
+    </details>
+
+    <h3>見え方</h3>
+    <label class="opt"><span>映像の上でもスワイプする<small>オンのあいだは、1回タップすると5秒間プレーヤーを操作できます</small></span><input type="checkbox" id="optSwipe"></label>
+    <label class="opt"><span>小窓は消音にする</span><input type="checkbox" id="optPipMute"></label>
+    <label class="opt"><span>コメントの文字サイズ</span><select id="optFont"><option value="13">小</option><option value="15">中</option><option value="18">大</option></select></label>
+    <label class="opt"><span>YouTubeコメントの更新間隔<small>短いほど1日のAPI上限に早く届きます</small></span><select id="optPoll"><option value="5">5秒</option><option value="10">10秒</option><option value="20">20秒</option></select></label>
+
+    <details id="advanced">
+      <summary>上級者向け：ログイン用のID</summary>
+      <p class="hint">ふつうは変更不要です。自分のGoogle OAuth クライアントIDを入れると、YouTubeへのログイン・コメント送信・登録チャンネルの読み込みが使えるようになります。値はこの端末だけに保存されます。</p>
+      <label for="cfgTw">Twitch クライアントID</label><input id="cfgTw" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="cfgGo">Google OAuth クライアントID</label><input id="cfgGo" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="cfgRedirect">リダイレクトURL（両サービスに登録する値）</label>
+      <div class="row"><input id="cfgRedirect" readonly><button type="button" class="btn" id="copyRedirect">コピー</button></div>
+      <button type="button" class="btn primary wide" id="saveCfg">IDを保存</button>
+    </details>
+  </div>
+</dialog>
+
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

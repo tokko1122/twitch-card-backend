@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ログイン</title>
+<style>body{background:#101216;color:#eceef2;font:16px/1.7 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;text-align:center;padding:24px}a{color:#ffd23f}</style>
+</head>
+<body>
+<p id="msg">ログインを確認しています…</p>
+<p><a href="./">アプリに戻る</a></p>
+<script>
+(() => {
+  const say = t => document.getElementById('msg').textContent = t;
+  const r = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  history.replaceState(null, '', location.pathname); // トークンを履歴に残さない
+  let req = null;
+  try { req = JSON.parse(localStorage.getItem('futamado.oauth')); } catch {}
+  localStorage.removeItem('futamado.oauth');
+  if (!req || r.get('state') !== req.state || Date.now() - req.at > 15 * 60000) return say('ログインを確認できませんでした。アプリからもう一度お試しください。');
+  if (!r.get('access_token')) return say(r.get('error') === 'access_denied' ? 'ログインをキャンセルしました。' : 'ログインできませんでした（' + (r.get('error') || '不明') + '）。');
+  const p = req.state.slice(0, 2);
+  // Twitchは有効期限を返さないので仮の値を置き、アプリ側の検証で更新する
+  const sec = Number(r.get('expires_in')) || 86400;
+  localStorage.setItem('futamado.token.' + p, JSON.stringify({ token: r.get('access_token'), expires: Date.now() + sec * 1000 }));
+  if (req.popup) {
+    say('ログインできました。このタブを閉じてください。');
+    window.close();
+  } else location.replace('./');
+})();
+</script>
+</body>
+</html>
