@@ -2,7 +2,7 @@
 // クライアントシークレットは絶対に書かないでください。
 window.FUTAMADO_CONFIG = {
   // Twitchのログインに使うクライアントID。利用者全員で共有できます
-  twitchClientId: '',
+  twitchClientId: '6runnt1m1785bcdgsdouo954cij7nl',
 };
 // YouTubeのAPIキーやGoogleのクライアントIDは、ここに書かないでください。
 // YouTube APIの規約で、公開するソースコードに認証情報を入れることが禁止されています。
