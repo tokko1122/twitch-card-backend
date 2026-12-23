@@ -196,7 +196,7 @@ function renderBar() {
       avatar(c), h('small', { textContent: c.name }), at >= 0 ? h('i', { className: 'open', textContent: at + 1 }) : null);
     b.setAttribute('aria-label', `${c.name}（${LABEL[c.platform]}${isLive ? '・配信中' : known[c.platform] ? '・オフライン' : ''}）`);
     return b;
-  }), h('button', { type: 'button', className: 'ch', onclick: openChannels, ariaLabel: 'チャンネルを追加' }, h('span', { className: 'av', textContent: '＋' }), h('small', { textContent: '追加' })));
+  }), h('button', { type: 'button', className: 'ch', onclick: openChannels, ariaLabel: 'IDやURLで開く・チャンネルを追加' }, h('span', { className: 'av', textContent: '＋' }), h('small', { textContent: '開く・追加' })));
   bar.scrollLeft = x;
 }
 function tapChannel(c) {
@@ -249,9 +249,9 @@ function renderList() {
     h('i', { className: 'dot ' + c.platform }), avatar(c), h('span', { textContent: c.name }),
     h('button', { type: 'button', className: 'btn', textContent: '外す', ariaLabel: c.name + 'を外す', onclick: () => {
       store.channels = store.channels.filter(x => x.key !== c.key); live.delete(c.key); save(); renderList(); renderBar();
-    } }))) : [h('li', { className: 'hint', textContent: 'まだありません。上の欄にURLを入れるか、フォロー中のチャンネルから選んでください。' })]));
+    } }))) : [h('li', { className: 'hint', textContent: 'まだありません。上の欄にIDかURLを入れて「登録する」を押すか、フォロー中のチャンネルから選んでください。' })]));
 }
-function openChannels() { $('dlgSettings').close(); renderAccounts(); $('importBox').hidden = true; renderList(); if (!$('dlgChannels').open) $('dlgChannels').showModal(); }
+function openChannels() { $('dlgSettings').close(); renderAccounts(); if ($('openNow')) $('openNow').textContent = `${view.cur + 1}画面で開く`; $('importBox').hidden = true; renderList(); if (!$('dlgChannels').open) $('dlgChannels').showModal(); }
 
 function parse(text) {
   const t = text.trim();
@@ -259,28 +259,62 @@ function parse(text) {
   if ((m = /(?:youtu\.be\/|youtube\.com\/(?:live|embed|shorts)\/|youtube\.com\/watch\?(?:\S*&)?v=)([\w-]{11})/i.exec(t))) return { video: m[1] };
   if ((m = /(?:youtube\.com\/channel\/|^)(UC[\w-]{22})/i.exec(t))) return { yt: { id: m[1] } };
   if ((m = /(?:youtube\.com\/|^)@([^\s/?#]+)/i.exec(t))) { let v = m[1]; try { v = decodeURIComponent(v); } catch {} return { yt: { handle: '@' + v } }; }
-  if ((m = /(?:twitch\.tv\/|^)(\w{3,25})(?:[/?#]|$)/i.exec(t))) return { tw: m[1].toLowerCase() };
+  if (/clips\.twitch\.tv\/|twitch\.tv\/(?:videos\/|\w+\/(?:clip|v|video)\/)/i.test(t)) return { vod: true };
+  if ((m = /[?&]channel=(\w{3,25})/i.exec(t)) && /twitch\.tv/i.test(t)) return { tw: m[1].toLowerCase() };
+  if ((m = /(?:twitch\.tv\/(?:popout\/|moderator\/|embed\/)?|^)(\w{3,25})(?:[/?#]|$)/i.exec(t)) && !/^(directory|videos|settings|subscriptions|downloads|https?)$/i.test(m[1])) return { tw: m[1].toLowerCase() };
   return null;
 }
+// 入力からチャンネルを調べる。見つからなければ null
+async function resolve(r) {
+  if (r.tw) return api.twReady() ? (await api.twUsers([r.tw]))[0] || null : { key: 'tw:' + r.tw, platform: 'tw', id: r.tw, name: r.tw, icon: '' };
+  if (api.ytReady()) {
+    const id = r.video && (await api.ytVideo(r.video))?.snippet.channelId;
+    return r.video && !id ? null : api.ytFindChannel(id ? { id } : r.yt);
+  }
+  if (r.yt?.id) return { key: 'yt:' + r.yt.id, platform: 'yt', id: r.yt.id, name: 'YouTube', icon: '' };
+  throw new api.ApiError(401, 'noKey');
+}
+// 登録せずに、今の画面で開く
+async function openDirect(r) {
+  const i = view.cur;
+  if (r.video) {
+    $('dlgChannels').close();
+    return open(i, { key: 'v:' + r.video, platform: 'yt', id: '', name: '', title: '', videoId: r.video });
+  }
+  const c = await resolve(r);
+  if (!c) return toast('チャンネルが見つかりませんでした'), false;
+  const at = store.slots.findIndex(s => s?.key === c.key);
+  if (at >= 0) { $('dlgChannels').close(); go(at); return toast(`${c.name}は${at + 1}画面で開いています`); }
+  let st = null;
+  if (c.platform === 'yt' ? api.ytReady() : api.twReady()) {
+    st = (await (c.platform === 'yt' ? api.ytLive : api.twLive)([c])).live.get(c.key);
+    if (!st && c.platform === 'yt') return toast(`${c.name}は今、配信していません`), false;
+    if (!st) toast(`${c.name}は今、配信していないようです`);
+  }
+  $('dlgChannels').close();
+  open(i, { key: c.key, platform: c.platform, id: c.id, name: c.name, icon: c.icon, title: st?.title || '', videoId: st?.videoId });
+}
+let adding = false;
 $('addForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if (adding) return;
   const input = $('addInput'), r = parse(input.value);
-  if (!r) return toast('URLか名前を確認してください');
-  if (r.video) {
-    input.value = ''; $('dlgChannels').close();
-    return open(view.cur, { key: 'v:' + r.video, platform: 'yt', id: '', name: '', title: '', videoId: r.video });
-  }
+  if (!r) return toast('IDかURLを確認してください');
+  if (r.vod) return toast('Twitchの過去の配信やクリップには対応していません');
+  adding = true;
   try {
-    let c;
-    if (r.tw) {
-      c = api.twReady() ? (await api.twUsers([r.tw]))[0] : { key: 'tw:' + r.tw, platform: 'tw', id: r.tw, name: r.tw, icon: '' };
-    } else if (api.ytReady()) c = await api.ytFindChannel(r.yt);
-    else if (r.yt.id) c = { key: 'yt:' + r.yt.id, platform: 'yt', id: r.yt.id, name: 'YouTube', icon: '' };
-    else { openKeySetup(); return toast('@名前で追加するには、YouTubeのAPIキーが必要です', 4500); }
-    if (!c) return toast('チャンネルが見つかりませんでした');
-    input.value = '';
-    toast(addChannels([c]) ? `${c.name}を追加しました` : `${c.name}は登録済みです`);
-  } catch (err) { toast('追加できませんでした：' + err.message); }
+    if ((e.submitter?.value || (r.video ? 'open' : 'add')) === 'open') {
+      if (await openDirect(r) !== false) input.value = '';
+    } else {
+      const c = await resolve(r);
+      if (!c) toast('チャンネルが見つかりませんでした');
+      else { input.value = ''; toast(addChannels([c]) ? `${c.name}を登録しました` : `${c.name}は登録済みです`); }
+    }
+  } catch (err) {
+    if (err.reason === 'noKey') { openKeySetup(); toast('この方法で開く・登録するには、YouTubeのAPIキーが必要です', 4500); }
+    else toast('できませんでした：' + err.message);
+  }
+  adding = false;
 });
 
 async function importFrom(p) {

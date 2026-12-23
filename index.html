@@ -53,9 +53,10 @@
   <header><h2 id="hCh">チャンネル</h2><button type="button" class="ic" data-close aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
   <div class="body">
     <form id="addForm">
-      <label for="addInput">URLか名前で追加</label>
-      <div class="row"><input id="addInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="twitch.tv/… や youtube.com/@…"><button class="btn primary">追加</button></div>
-      <p class="hint">配信のURL（watch?v=…）を入れると、今の画面でそのまま開きます。</p>
+      <label for="addInput">IDかURLで開く・登録する</label>
+      <input id="addInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="TwitchのID、または配信のURL">
+      <div class="row wrap" style="margin-top:8px"><button class="btn primary" id="openNow" value="open">この画面で開く</button><button class="btn" value="add">登録する</button></div>
+      <p class="hint">TwitchはIDだけでも、twitch.tv/… のURLでも開けます。YouTubeは配信のURLか @名前 を入れてください。</p>
     </form>
     <div class="row wrap">
       <button type="button" class="btn" id="impTw">Twitchのフォローから選ぶ</button>
