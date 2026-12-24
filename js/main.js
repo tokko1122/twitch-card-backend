@@ -1,9 +1,9 @@
-import { store, save, cfg, toast, h } from './store.js';
-import { login, logout, getToken, hadToken, onAuth, redirectUri } from './auth.js';
-import * as api from './api.js';
-import { createPlayer } from './player.js';
-import { ChatLog, TwitchChat, YouTubeChat } from './chat.js';
-import { initLayout, relayout, go, view } from './layout.js';
+import { store, save, cfg, toast, h } from './store.js?v=4';
+import { login, logout, getToken, hadToken, onAuth, redirectUri } from './auth.js?v=4';
+import * as api from './api.js?v=4';
+import { createPlayer, log as playerLog, record } from './player.js?v=4';
+import { ChatLog, TwitchChat, YouTubeChat } from './chat.js?v=4';
+import { initLayout, relayout, go, view } from './layout.js?v=4';
 
 const $ = id => document.getElementById(id);
 const LABEL = { tw: 'Twitch', yt: 'YouTube' };
@@ -47,7 +47,8 @@ function open(i, slot) {
   const s = screens[i], gen = ++s.gen;
   s.player?.destroy(); s.chat?.stop();
   s.player = s.chat = null;
-  s.playing = false;
+  s.playing = s.heard = s.noAuto = s.run = false;
+  if (slot) record(i + 1, '開く', slot.platform, slot.id || slot.videoId);
   s.host.replaceChildren();
   s.el.querySelector('.err')?.remove();
   s.log.clear();
@@ -59,7 +60,7 @@ function open(i, slot) {
     createPlayer(s.host, slot, {
       onPlaying: () => {
         if (s.playing || gen !== s.gen) return;
-        s.playing = true;
+        s.playing = s.run = true;
         shields();
         applySound();
       },
@@ -124,7 +125,7 @@ function shields() {
   screens.forEach((s, i) => {
     clearTimeout(s.lift);
     const main = view.cur === i, broken = !!s.el.querySelector('.err');
-    s.shield.classList.toggle('lift', main && !!store.slots[i] && (!store.swipeVideo || !s.playing || broken));
+    s.shield.classList.toggle('lift', main && !!store.slots[i] && (!store.swipeVideo || !s.playing || !s.run || broken));
     if (!main) s.shield.classList.remove('lift');
   });
 }
@@ -138,25 +139,46 @@ function tapSlot(i) {
 }
 
 /* ---------- 音声: メインだけ鳴らす ---------- */
-let soundAt = 0;
+// iPhone/iPadでは、本人が動画に触れる前に外から音声をオンにすると再生が止められる。
+// Twitchは再生し直すたびに広告が入るので、本人が一度音を出すまでは触らない。
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canUnmute = (s, i) => !s.noAuto && (!IOS || store.slots[i]?.platform !== 'tw' || s.heard);
+let soundAt = 0, soundTimer = 0;
+function askTap(s, text) {
+  clearTimeout(s.lift);
+  s.shield.classList.add('lift');
+  s.lift = setTimeout(shields, 8000);
+  toast(text, 5000);
+}
 function applySound() {
   soundAt = Date.now();
+  clearTimeout(soundTimer);
+  const on = [];
+  let quieted = false;
+  // 2つ同時に音が出るとiPhoneが片方を止めるので、必ず消音を先に済ませる
   screens.forEach((s, i) => {
     if (!s.player || !s.playing) return;
-    const want = store.sound && (view.cur === i || !store.pipMute);
-    if (!want) return s.player.setMuted(true);
-    if (!s.player.isMuted()) return;
-    s.player.setMuted(false);
-    // iOSなどで、操作なしの音声オンが拒否されて止まった場合は消音で再開する
-    const pl = s.player;
-    setTimeout(() => {
-      if (s.player !== pl || pl.isPlaying()) return;
-      pl.setMuted(true); pl.play();
-      soundAt = Date.now();
-      if (view.cur === i) { s.shield.classList.add('lift'); toast('動画をタップして音声をオンにしてください', 5000); s.lift = setTimeout(shields, 8000); }
-    }, 900);
+    if (store.sound && (view.cur === i || !store.pipMute)) { if (s.player.isMuted()) on.push(i); }
+    else if (!s.player.isMuted()) { s.player.setMuted(true); quieted = true; }
   });
+  if (on.length) soundTimer = setTimeout(() => { soundAt = Date.now(); on.forEach(unmute); }, quieted ? 300 : 0);
   paintSound();
+}
+function unmute(i) {
+  const s = screens[i], pl = s.player;
+  if (!pl) return;
+  if (!canUnmute(s, i)) { if (view.cur === i) askTap(s, '動画をタップして、動画の中の消音マークを押すと音が出ます'); return; }
+  const was = pl.isPlaying();
+  pl.setMuted(false);
+  setTimeout(() => {
+    if (s.player !== pl || !was || pl.isPlaying()) return;
+    // 音声オンが拒否されて止まった。消音で1度だけ再開し、以後この配信では自動で触らない
+    record('音声オンで停止したため消音で再開');
+    s.noAuto = true;
+    pl.setMuted(true); pl.play();
+    soundAt = Date.now();
+    if (view.cur === i) askTap(s, '動画をタップして音声をオンにしてください');
+  }, 900);
 }
 function paintSound() {
   const pl = screens[view.cur].player;
@@ -165,10 +187,16 @@ function paintSound() {
 setInterval(() => {
   const s = screens[view.cur];
   paintSound();
+  // 止まったり動き出したりしたら、プレーヤーを直接押せる状態を切り替える
+  screens.forEach(x => {
+    const run = !!x.player?.isPlaying();
+    if (x.run !== run) { x.run = run; shields(); }
+  });
   // プレーヤー側のボタンで音を変えたときも、次の切り替えに引き継ぐ
   if (s.player && s.playing && Date.now() - soundAt > 2500) {
     const on = !s.player.isMuted();
-    if (on !== store.sound) { store.sound = on; save(); }
+    if (on) { s.heard = true; s.noAuto = false; }
+    if (on !== store.sound && (on || s.heard)) { store.sound = on; save(); }
   }
 }, 1000);
 $('btnSound').onclick = () => {
@@ -403,6 +431,10 @@ $('keyForm').addEventListener('submit', async e => {
   warned.yt = false;
   renderAccounts(); heads(); fillInfo('yt'); refresh('yt', true);
   store.slots.forEach((s, i) => { if (s?.platform === 'yt' && (s.videoId || s.foundId)) startYtChat(i); });
+});
+$('copyLog')?.addEventListener('click', () => {
+  const text = [navigator.userAgent, `画面${view.cur + 1} 音声${store.sound ? 'オン' : 'オフ'}`, ...playerLog].join('\n');
+  navigator.clipboard.writeText(text).then(() => toast('記録をコピーしました'), () => toast('コピーできませんでした'));
 });
 $('btnSettings').onclick = () => { renderAccounts(); $('dlgSettings').showModal(); };
 $('openChannels').onclick = openChannels;

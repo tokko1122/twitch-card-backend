@@ -1,6 +1,6 @@
 // YouTube Data API / Twitch Helix の呼び出し
-import { cfg } from './store.js';
-import { getToken, expireToken, patchToken } from './auth.js';
+import { cfg } from './store.js?v=4';
+import { getToken, expireToken, patchToken } from './auth.js?v=4';
 
 export class ApiError extends Error {
   constructor(status, reason, message) { super(message || reason); this.status = status; this.reason = reason; }

@@ -52,6 +52,7 @@ YouTube APIの[規約](https://developers.google.com/youtube/terms/developer-pol
 | こと | 理由 |
 |---|---|
 | Twitchは開いた直後に▶を1回押す | スマホでは自動再生できないTwitch側の仕様です。その後の入れ替えでは不要です |
+| iPhoneのTwitchは、最初だけ動画の中の消音マークを押して音を出す | 外から音声をオンにすると再生が止まり、再開のたびに広告が入ることがあるためです。一度音を出せば、その後の入れ替えでは自動で切り替わります |
 | YouTubeのコメントにAPIキーが必要 | YouTubeの公式チャット埋め込みはスマホのブラウザーに非対応のため、APIで取得しています |
 | YouTube APIには1日の上限がある | キーごとに標準で1日10,000ユニットです。コメント取得は1回5ユニットなので、10秒間隔なら1配信で約5時間半ぶん、20秒間隔なら約11時間ぶんです |
 | YouTubeのスタンプやBTTVなどの絵文字は文字のまま | Twitch公式のエモートは画像で出ます |
@@ -64,3 +65,5 @@ YouTube APIの[規約](https://developers.google.com/youtube/terms/developer-pol
 - `js/chat.js` … コメント欄
 - `js/api.js` / `js/auth.js` / `oauth.html` … 配信状況の取得とログイン
 - `js/main.js` … 画面全体の動き
+
+ファイルを書き換えたら、`index.html` と `js` の中にある `?v=4` の数字をすべて同じ値で1つ増やしてください。古いファイルと新しいファイルが混ざって動かなくなるのを防げます。

@@ -1,7 +1,7 @@
 // コメント欄。自前で描くので、スマホでも表示でき、上でのスワイプも効く
-import { h, store } from './store.js';
-import { getToken } from './auth.js';
-import { yt, ytVideo, isQuota } from './api.js';
+import { h, store } from './store.js?v=4';
+import { getToken } from './auth.js?v=4';
+import { yt, ytVideo, isQuota } from './api.js?v=4';
 
 const MAX = 200;
 

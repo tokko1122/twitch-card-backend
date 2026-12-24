@@ -1,5 +1,5 @@
 // YouTube / Twitch プレーヤーを同じ操作で扱うための薄い包み
-import { h } from './store.js';
+import { h } from './store.js?v=4';
 
 const scripts = {};
 function load(src, ready) {
@@ -11,6 +11,21 @@ function load(src, ready) {
 }
 const loadYT = () => load('https://www.youtube.com/iframe_api', ok => { window.onYouTubeIframeAPIReady = ok; });
 const loadTW = () => load('https://player.twitch.tv/js/embed/v1.js', (ok, s) => { s.onload = ok; });
+
+// 不具合を調べるための記録。端末の中だけに残り、設定の「不具合の記録をコピー」で取り出せる
+export const log = [];
+export function record(...a) {
+  log.push([new Date().toTimeString().slice(0, 8), ...a].join(' '));
+  if (log.length > 300) log.shift();
+}
+const seen = new WeakMap();
+addEventListener('message', e => {
+  if (e.origin !== 'https://player.twitch.tv' || !e.data?.eventName || !e.source) return;
+  const { eventName, params = {} } = e.data, i = [...document.querySelectorAll('.slot')].findIndex(s => s.querySelector('iframe')?.contentWindow === e.source) + 1;
+  if (eventName !== 'UPDATE_STATE') return record(i, 'tw', eventName, params.code || '', params.message || '');
+  const k = [params.playback, params.muted ? '消音' : '音あり', params.stats?.videoStats?.videoResolution].join(' ');
+  if (seen.get(e.source) !== k) { seen.set(e.source, k); record(i, 'tw', k); }
+});
 
 // 戻り値: {setMuted, isMuted, isPlaying, play, destroy}
 // cb: onPlaying(), onVideo(videoId), onError(文章)
@@ -28,7 +43,9 @@ export async function createPlayer(host, slot, cb) {
     });
     p.addEventListener(Twitch.Player.PLAYING, () => dead || cb.onPlaying());
     return Object.assign(base, {
-      setMuted: m => p.setMuted(m), isMuted: () => p.getMuted(), isPlaying: () => !p.isPaused(), play: () => p.play(),
+      setMuted: m => { record('命令', slot.id, m ? '消音' : '音声オン'); p.setMuted(m); },
+      isMuted: () => p.getMuted(), isPlaying: () => ['Playing', 'Buffering'].includes(p.getPlayerState().playback),
+      play: () => { record('命令', slot.id, '再生'); p.play(); },
     });
   }
 
@@ -51,7 +68,7 @@ export async function createPlayer(host, slot, cb) {
   const p = new YT.Player(frame, {
     events: {
       onReady: () => { if (dead) return; ready = true; learn(); p.mute(); p.playVideo(); },
-      onStateChange: e => { if (dead) return; learn(); if (e.data === 1) cb.onPlaying(); },
+      onStateChange: e => { if (dead) return; record('yt', '状態', e.data, p.isMuted() ? '消音' : '音あり'); learn(); if (e.data === 1) cb.onPlaying(); },
       onError: e => {
         if (dead) return;
         cb.onError([101, 150].includes(e.data) ? 'この配信は埋め込み再生が許可されていません' : '再生できませんでした。配信が終わっているかもしれません');

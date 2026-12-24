@@ -1,5 +1,5 @@
 // サーバー無しで動くOAuthログイン。トークンはこの端末のlocalStorageだけに置く
-import { cfg, toast } from './store.js';
+import { cfg, toast } from './store.js?v=4';
 
 export const redirectUri = new URL('oauth.html', location.href.split(/[?#]/)[0]).href;
 const NAME = { tw: 'Twitch', yt: 'YouTube' };

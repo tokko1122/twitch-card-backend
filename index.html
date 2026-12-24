@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -102,6 +102,9 @@
     <label class="opt"><span>コメントの文字サイズ</span><select id="optFont"><option value="13">小</option><option value="15">中</option><option value="18">大</option></select></label>
     <label class="opt"><span>YouTubeコメントの更新間隔<small>短いほど1日のAPI上限に早く届きます</small></span><select id="optPoll"><option value="5">5秒</option><option value="10">10秒</option><option value="20">20秒</option></select></label>
 
+    <button type="button" class="btn wide" id="copyLog">不具合の記録をコピー</button>
+    <p class="hint">再生の状態と、開いた配信の名前だけが入ります。ログイン情報やキーは入りません。</p>
+
     <details id="advanced">
       <summary>上級者向け：ログイン用のID</summary>
       <p class="hint">ふつうは変更不要です。自分のGoogle OAuth クライアントIDを入れると、YouTubeへのログイン・コメント送信・登録チャンネルの読み込みが使えるようになります。値はこの端末だけに保存されます。</p>
@@ -114,7 +117,7 @@
   </div>
 </dialog>
 
-<script src="config.js"></script>
-<script type="module" src="js/main.js"></script>
+<script src="config.js?v=4"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

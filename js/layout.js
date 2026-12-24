@@ -1,6 +1,6 @@
 // 画面の配置とスワイプ。
 // iframeは一度も作り直さず、位置と倍率(transform)だけを変えるので、切り替えても再読み込みは起きない。
-import { store, save } from './store.js';
+import { store, save } from './store.js?v=4';
 
 const app = document.getElementById('app');
 const stage = document.getElementById('stage');
